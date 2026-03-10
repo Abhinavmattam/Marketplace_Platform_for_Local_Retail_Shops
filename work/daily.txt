@@ -1,0 +1,31 @@
+Date : 17/02/2026
+website implementation almost completed, updated location problem
+shop owner should need to give the exact location of shop while registering, same for user
+then in backend the longitude and latitude is automatically saved based on the locations
+the shops near by user (with in 15 km radius circle range) are automatically displayed in user site as near by shops
+
+next work : the location of user should be displayed along with order in shop website
+
+Date : 18/02/2026
+the address is now displaying along with order (solved)
+the location problem is solved , implemented a real time map to select the location instead of entering the manual address
+
+next work : (prompt) when the location is entered using map it is taking co-ordinates that's fine 
+			but in backend it should save location as co-ordinate and in frontend on their details 
+			it should not display co-ordinates instead it should convert those co-ordinates as the real time address 
+			(address include road num, area, village or city, state, country, pin code) and display it in details 
+			and in orders, every where.
+			
+				
+			update the map ui like map should display full screen and searching is not working.
+
+			
+			Date:21/02/2026
+
+			creating tabs for products like(biscuits, rice, seeds.. etc) in both websites (it will easily work for shop site because it is mostly used in desktop 
+			but real challenge is to designing user site because it is used in mobile and they need a good experience while using and ordering)
+
+			add the extra money for order(base on the order(amount) , the distance from shop) mention the extra order charge on order, so the extra order charge
+			is divided into two halves 1. based on the distance (money increase for each km) 2. how much cost the order is (the charge increase if the order cost increase)
+			flow : select products --> enabled select the products on click --> the extra charge and total cost will be appear on below it like extending the sheet and  
+				--> automatically place order button will enabled on click the order will be placed  

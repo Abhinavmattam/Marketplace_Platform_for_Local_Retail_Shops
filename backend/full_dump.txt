@@ -1,0 +1,5 @@
+=== USERS ===
+{"id":3,"name":"Abhinav","shopName":null,"location":"Hyderabad","email":"mattamabhinav11@gmail.com","username":"mattamabhinav","password":"$2b$10$QbEEsh3LexxzBDTJN0gEDOb/pAg.wgINbf6NAc8uaARhF98KZsxBK","role":"customer"}
+
+=== PRODUCTS ===
+{"id":2,"userId":1,"name":"rice bag","companyName":"sona masoori","price":99.99,"discountedPrice":80}
