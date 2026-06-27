@@ -325,7 +325,19 @@ app.get('/api/orders', authenticateToken, async (req, res) => {
         let result;
         if (req.user.role === 'customer') {
             result = await pool.query(
-                `SELECT o.*, u."shopName"
+                `SELECT
+                    o.id,
+                    o."userId"          AS "userId",
+                    o."customerId"      AS "customerId",
+                    o."customerName"    AS "customerName",
+                    o."customerAddress" AS "customerAddress",
+                    o.latitude,
+                    o.longitude,
+                    o.products,
+                    o."totalAmount"::float AS "totalAmount",
+                    o.status,
+                    o."createdAt"       AS "createdAt",
+                    u."shopName"        AS "shopName"
                  FROM orders o
                  JOIN users u ON o."userId" = u.id
                  WHERE o."customerId" = $1

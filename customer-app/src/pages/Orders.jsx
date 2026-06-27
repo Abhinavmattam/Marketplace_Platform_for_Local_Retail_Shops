@@ -10,7 +10,7 @@ const Orders = () => {
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [expandedOrder, setExpandedOrder] = useState(null);
-    const [activeTab, setActiveTab] = useState('pending'); // 'pending' or 'active'
+    const [activeTab, setActiveTab] = useState('all'); // 'all', 'pending', 'active', 'done'
 
     useEffect(() => {
         fetchOrders();
@@ -19,7 +19,19 @@ const Orders = () => {
     const fetchOrders = async () => {
         try {
             const res = await axios.get('http://localhost:5000/api/orders');
-            setOrders(res.data);
+            // Normalise data coming from PostgreSQL:
+            //  - totalAmount comes as a string (NUMERIC type) → coerce to number
+            //  - products may come as a JSON string if not yet JSONB → parse it
+            //  - shopName may be lowercased by pg driver → normalise
+            const normalised = (res.data || []).map(order => ({
+                ...order,
+                shopName: order.shopName || order.shopname || '',
+                totalAmount: parseFloat(order.totalAmount) || 0,
+                products: typeof order.products === 'string'
+                    ? JSON.parse(order.products)
+                    : (Array.isArray(order.products) ? order.products : [])
+            }));
+            setOrders(normalised);
         } catch (err) {
             console.error('Error fetching orders', err);
         } finally {
@@ -31,7 +43,7 @@ const Orders = () => {
         e.stopPropagation();
         if (!window.confirm('Are you sure you want to cancel this order?')) return;
         try {
-            await axios.put(`http://localhost:5000/api/orders/${orderId}/status`, { status: 'Cancelled' });
+            await axios.put(`http://localhost:5000/api/orders/${orderId}/status`, { status: 'rejected' });
             fetchOrders();
         } catch (err) {
             alert('Failed to cancel order.');
@@ -59,23 +71,27 @@ const Orders = () => {
             case 'processing': return <CheckCircle2 size={16} />;
             case 'reached': return <Truck size={16} />;
             case 'completed': return <CheckCircle2 size={16} />;
-            case 'Cancelled': return <XCircle size={16} />;
+            case 'rejected': return <XCircle size={16} />;
             default: return <AlertCircle size={16} />;
         }
     };
 
+
     const getStatusStyle = (status) => {
         switch (status) {
             case 'incoming': return { color: '#6366f1', background: '#eef2ff' };
-            case 'Cancelled': return { color: '#ef4444', background: '#fef2f2' };
+            case 'rejected': return { color: '#ef4444', background: '#fef2f2' };
+            case 'completed': return { color: '#10b981', background: '#ecfdf5' };
             case 'reached': return { color: '#f59e0b', background: '#fffbeb' };
             default: return { color: '#10b981', background: '#ecfdf5' };
         }
     };
 
     const filteredOrders = orders.filter(order => {
+        if (activeTab === 'all') return true;
         if (activeTab === 'pending') return order.status === 'incoming';
         if (activeTab === 'active') return ['accepted', 'processing', 'reached'].includes(order.status);
+        if (activeTab === 'done') return ['completed', 'rejected'].includes(order.status);
         return false;
     });
 
@@ -86,33 +102,32 @@ const Orders = () => {
                 <p className="text-muted">Track your recent purchases</p>
             </header>
 
-            <div className="flex gap-4 mb-6" style={{ borderBottom: '1px solid var(--border)' }}>
-                <button
-                    onClick={() => setActiveTab('pending')}
-                    className={`btn-plain ${activeTab === 'pending' ? 'active' : ''}`}
-                    style={{
-                        padding: '1rem 0.5rem',
-                        fontWeight: '600',
-                        color: activeTab === 'pending' ? 'var(--primary)' : 'var(--text-muted)',
-                        borderBottom: activeTab === 'pending' ? '2px solid var(--primary)' : '2px solid transparent',
-                        borderRadius: 0
-                    }}
-                >
-                    Pending Approval ({orders.filter(o => o.status === 'incoming').length})
-                </button>
-                <button
-                    onClick={() => setActiveTab('active')}
-                    className={`btn-plain ${activeTab === 'active' ? 'active' : ''}`}
-                    style={{
-                        padding: '1rem 0.5rem',
-                        fontWeight: '600',
-                        color: activeTab === 'active' ? 'var(--primary)' : 'var(--text-muted)',
-                        borderBottom: activeTab === 'active' ? '2px solid var(--primary)' : '2px solid transparent',
-                        borderRadius: 0
-                    }}
-                >
-                    Active Orders ({orders.filter(o => ['accepted', 'processing', 'reached'].includes(o.status)).length})
-                </button>
+            <div className="flex gap-4 mb-6" style={{ borderBottom: '1px solid var(--border)', overflowX: 'auto' }}>
+                {[
+                    { key: 'all', label: 'All', count: orders.length },
+                    { key: 'pending', label: 'Pending', count: orders.filter(o => o.status === 'incoming').length },
+                    { key: 'active', label: 'Active', count: orders.filter(o => ['accepted', 'processing', 'reached'].includes(o.status)).length },
+                    { key: 'done', label: 'Done', count: orders.filter(o => ['completed', 'rejected'].includes(o.status)).length },
+                ].map(tab => (
+                    <button
+                        key={tab.key}
+                        onClick={() => setActiveTab(tab.key)}
+                        style={{
+                            padding: '1rem 0.75rem',
+                            fontWeight: '600',
+                            whiteSpace: 'nowrap',
+                            background: 'none',
+                            border: 'none',
+                            cursor: 'pointer',
+                            color: activeTab === tab.key ? 'var(--primary)' : 'var(--text-muted)',
+                            borderBottom: activeTab === tab.key ? '2px solid var(--primary)' : '2px solid transparent',
+                            borderRadius: 0,
+                            fontSize: '0.9rem'
+                        }}
+                    >
+                        {tab.label} ({tab.count})
+                    </button>
+                ))}
             </div>
 
             {loading ? (
@@ -184,7 +199,7 @@ const Orders = () => {
 
                                         <div className="mt-4 flex justify-between items-center pt-2" style={{ borderTop: '2px solid var(--border)' }}>
                                             <div className="flex gap-3">
-                                                {order.status === 'incoming' && (
+                                                {(order.status === 'incoming') && (
                                                     <button
                                                         onClick={(e) => handleCancelOrder(e, order.id)}
                                                         className="btn btn-outline"
