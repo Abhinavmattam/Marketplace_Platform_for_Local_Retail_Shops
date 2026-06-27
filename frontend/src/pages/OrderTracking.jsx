@@ -17,7 +17,17 @@ const OrderTracking = () => {
     const fetchOrders = async () => {
         try {
             const res = await axios.get('http://localhost:5000/api/orders');
-            setOrders(res.data);
+            // Normalise PostgreSQL types:
+            //  - totalAmount is NUMERIC → comes as string → coerce to float
+            //  - products is JSONB → should be array, but guard anyway
+            const normalised = (res.data || []).map(order => ({
+                ...order,
+                totalAmount: parseFloat(order.totalAmount) || 0,
+                products: typeof order.products === 'string'
+                    ? JSON.parse(order.products)
+                    : (Array.isArray(order.products) ? order.products : [])
+            }));
+            setOrders(normalised);
         } catch (err) {
             console.error('Error fetching orders', err);
         } finally {
@@ -156,30 +166,57 @@ const OrderTracking = () => {
                                 <div style={{ fontSize: '1.25rem', fontWeight: '700', color: 'var(--primary)' }}>${Number(order.totalAmount).toFixed(2)}</div>
                             </div>
                             {order.status === 'incoming' ? (
-                                <button
-                                    className="btn btn-primary"
-                                    onClick={() => updateStatus(order.id, 'accepted')}
-                                >
-                                    Accept Order
-                                </button>
+                                <div className="flex gap-2">
+                                    <button
+                                        className="btn btn-primary"
+                                        onClick={() => updateStatus(order.id, 'accepted')}
+                                    >
+                                        Accept Order
+                                    </button>
+                                    <button
+                                        className="btn btn-outline"
+                                        style={{ color: '#ef4444', borderColor: '#fee2e2' }}
+                                        onClick={() => updateStatus(order.id, 'rejected')}
+                                    >
+                                        Reject
+                                    </button>
+                                </div>
                             ) : (
                                 <div className="flex gap-2">
-                                    {['accepted'].includes(order.status) && (
+                                    {order.status === 'accepted' && (
                                         <button
                                             className="btn btn-outline"
-                                            style={{ padding: '0.5rem' }}
+                                            style={{ padding: '0.5rem 0.75rem' }}
                                             onClick={() => updateStatus(order.id, 'processing')}
                                         >
                                             Next Step: Processing <ChevronRight size={16} />
                                         </button>
                                     )}
+                                    {order.status === 'processing' && (
+                                        <button
+                                            className="btn btn-primary"
+                                            style={{ padding: '0.5rem 0.75rem' }}
+                                            onClick={() => updateStatus(order.id, 'completed')}
+                                        >
+                                            Mark Completed <ChevronRight size={16} />
+                                        </button>
+                                    )}
                                     {order.status === 'reached' && (
+                                        <button
+                                            className="btn btn-primary"
+                                            style={{ padding: '0.5rem 0.75rem' }}
+                                            onClick={() => updateStatus(order.id, 'completed')}
+                                        >
+                                            Mark Completed <ChevronRight size={16} />
+                                        </button>
+                                    )}
+                                    {order.status === 'completed' && (
                                         <button
                                             className="btn btn-soft"
                                             style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}
                                             onClick={() => removeOrder(order.id)}
                                         >
-                                            Remove from List
+                                            Archive
                                         </button>
                                     )}
                                 </div>

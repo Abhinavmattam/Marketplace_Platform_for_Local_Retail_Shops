@@ -49,10 +49,38 @@ CREATE TABLE IF NOT EXISTS orders (
     longitude         DOUBLE PRECISION,
     products          JSONB        NOT NULL,
     "totalAmount"     NUMERIC(12,2) NOT NULL CHECK ("totalAmount" >= 0),
-    status            TEXT         NOT NULL DEFAULT 'incoming' CHECK (status IN ('incoming','accepted','rejected','completed')),
+    status            TEXT         NOT NULL DEFAULT 'incoming' CHECK (status IN ('incoming','accepted','processing','reached','completed','rejected','archived')),
     "createdAt"       TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_orders_userid     ON orders ("userId");
 CREATE INDEX IF NOT EXISTS idx_orders_customerid ON orders ("customerId");
 CREATE INDEX IF NOT EXISTS idx_orders_status     ON orders (status);
+
+-- ============================================================
+-- PATCH: Update status CHECK constraint for existing tables
+-- Safe to re-run — drops old constraint and recreates it.
+-- ============================================================
+DO $$
+BEGIN
+    -- Drop old constraint (may have a generated name) if it exists
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'orders'::regclass
+          AND conname = 'orders_status_check'
+    ) THEN
+        ALTER TABLE orders DROP CONSTRAINT orders_status_check;
+    END IF;
+
+    -- Add the full constraint
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conrelid = 'orders'::regclass
+          AND conname = 'orders_status_check_v2'
+    ) THEN
+        ALTER TABLE orders ADD CONSTRAINT orders_status_check_v2
+            CHECK (status IN ('incoming','accepted','processing','reached','completed','rejected','archived'));
+    END IF;
+END
+$$;
+

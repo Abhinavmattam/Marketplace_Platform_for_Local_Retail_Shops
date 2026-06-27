@@ -424,7 +424,7 @@ app.post('/api/orders', authenticateToken, async (req, res) => {
 // PUT /api/orders/:id/status — update order status (shopkeeper)
 app.put('/api/orders/:id/status', authenticateToken, async (req, res) => {
     const { status } = req.body;
-    const validStatuses = ['incoming', 'accepted', 'rejected', 'completed'];
+    const validStatuses = ['incoming', 'accepted', 'processing', 'reached', 'completed', 'rejected', 'archived'];
     if (!status || !validStatuses.includes(status)) {
         return res.status(400).json({ message: `Status must be one of: ${validStatuses.join(', ')}` });
     }
