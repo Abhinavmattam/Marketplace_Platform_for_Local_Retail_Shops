@@ -1,72 +1,49 @@
-const sqlite3 = require('sqlite3').verbose();
-const { open } = require('sqlite');
+/**
+ * db.js — PostgreSQL connection pool (Supabase-compatible)
+ *
+ * Required environment variables:
+ *   DATABASE_URL  — PostgreSQL connection string
+ *                   e.g. postgresql://postgres:[password]@db.[ref].supabase.co:5432/postgres
+ */
+
+require('dotenv').config();
+const { Pool } = require('pg');
+const fs = require('fs');
 const path = require('path');
 
-async function initDb() {
-    const db = await open({
-        filename: path.join(__dirname, 'database.sqlite'),
-        driver: sqlite3.Database
-    });
-
-    await db.exec(`
-        CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT NOT NULL,
-            shopName TEXT,
-            location TEXT, -- Removed NOT NULL
-            email TEXT UNIQUE NOT NULL,
-            username TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL,
-            role TEXT DEFAULT 'shop',
-            latitude REAL,
-            longitude REAL,
-            address TEXT
-        )
-    `);
-
-    await db.exec(`
-        CREATE TABLE IF NOT EXISTS products (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            userId INTEGER NOT NULL,
-            name TEXT NOT NULL,
-            companyName TEXT,
-            price REAL NOT NULL,
-            discountedPrice REAL,
-            imageUrl TEXT,
-            FOREIGN KEY (userId) REFERENCES users (id)
-        )
-    `);
-
-    // Migrations
-    try { await db.exec('ALTER TABLE users ADD COLUMN latitude REAL'); } catch (e) { }
-    try { await db.exec('ALTER TABLE users ADD COLUMN longitude REAL'); } catch (e) { }
-    try { await db.exec('ALTER TABLE users ADD COLUMN address TEXT'); } catch (e) { }
-    try { await db.exec('ALTER TABLE users ALTER COLUMN location TEXT'); } catch (e) { } // SQLite doesn't support ALTER COLUMN easily, but we'll try or just handle in code
-
-    await db.exec(`
-        CREATE TABLE IF NOT EXISTS orders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            userId INTEGER NOT NULL,
-            customerId INTEGER,
-            customerName TEXT NOT NULL,
-            customerAddress TEXT,
-            latitude REAL,
-            longitude REAL,
-            products TEXT NOT NULL,
-            totalAmount REAL NOT NULL,
-            status TEXT DEFAULT 'incoming',
-            createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (userId) REFERENCES users (id),
-            FOREIGN KEY (customerId) REFERENCES users (id)
-        )
-    `);
-
-    // Migration: add customerAddress column if it doesn't exist
-    try { await db.exec('ALTER TABLE orders ADD COLUMN customerAddress TEXT'); } catch (e) { }
-    try { await db.exec('ALTER TABLE orders ADD COLUMN latitude REAL'); } catch (e) { }
-    try { await db.exec('ALTER TABLE orders ADD COLUMN longitude REAL'); } catch (e) { }
-
-    return db;
+if (!process.env.DATABASE_URL) {
+    console.error('[DB] FATAL: DATABASE_URL environment variable is not set.');
+    process.exit(1);
 }
 
-module.exports = { initDb };
+const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: { rejectUnauthorized: false }, // Required for Supabase / hosted PostgreSQL
+    max: 20,                            // Maximum pool connections
+    idleTimeoutMillis: 30000,           // Close idle clients after 30 s
+    connectionTimeoutMillis: 5000       // Fail fast if connection takes > 5 s
+});
+
+pool.on('error', (err) => {
+    console.error('[DB] Unexpected pool error:', err.message);
+});
+
+/**
+ * Run the migration.sql schema on first boot (idempotent — uses IF NOT EXISTS).
+ */
+async function initDb() {
+    const client = await pool.connect();
+    try {
+        const sql = fs.readFileSync(path.join(__dirname, 'migration.sql'), 'utf8');
+        await client.query(sql);
+        console.log('[DB] Schema initialised (migration.sql applied).');
+    } catch (err) {
+        console.error('[DB] Schema initialisation failed:', err.message);
+        throw err;
+    } finally {
+        client.release();
+    }
+    return pool;
+}
+
+module.exports = { pool, initDb };
