@@ -73,7 +73,7 @@ const Home = () => {
                     <h1 style={{ fontSize: '1.5rem', fontWeight: '700' }}>Hello, {user.name.split(' ')[0]}!</h1>
                     <div className="flex items-center gap-2 text-sm text-muted">
                         <MapPin size={14} />
-                        <span>{user.location}</span>
+                        <span>{user.address || user.location}</span>
                     </div>
                 </div>
                 <div className="shop-icon" style={{ width: '44px', height: '44px' }}>
@@ -120,7 +120,7 @@ const Home = () => {
                                         {shop.distance.toFixed(1)} km away
                                     </span>
                                 </div>
-                                <p className="text-sm text-muted">{shop.location}</p>
+                                <p className="text-sm text-muted">{shop.address || shop.location}</p>
                             </div>
                             <ChevronRight size={20} className="text-muted" />
                         </div>
@@ -140,7 +140,7 @@ const Home = () => {
                             </div>
                             <div style={{ flex: 1 }}>
                                 <h4 style={{ fontWeight: '600', marginBottom: '0.125rem' }}>{shop.shopName}</h4>
-                                <p className="text-sm text-muted">{shop.location}</p>
+                                <p className="text-sm text-muted">{shop.address || shop.location}</p>
                             </div>
                             <ChevronRight size={20} className="text-muted" />
                         </div>
